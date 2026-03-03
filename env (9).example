@@ -1,0 +1,63 @@
+import { Router, Request, Response } from 'express'
+import { getLeaderboard, getAgentScore, getCredentials, getStats, upsertScore } from '../db/index'
+import { broadcast } from '../ws/index'
+import { v4 as uuidv4 } from 'uuid'
+
+const router = Router()
+
+router.get('/health', (_: Request, res: Response) => {
+  res.json({ ok: true, ts: Date.now(), service: 'ChainCred', version: '0.1.0' })
+})
+
+router.get('/stats', (_: Request, res: Response) => { res.json(getStats()) })
+
+router.get('/leaderboard', (_: Request, res: Response) => { res.json(getLeaderboard()) })
+
+// x402-gated score lookup
+router.get('/score/:address', (req: Request, res: Response) => {
+  const receipt = req.headers['x-402-receipt']
+  if (!receipt) {
+    return res.status(402).json({
+      error: 'Payment required',
+      accepts: [{
+        scheme: 'exact',
+        network: process.env.X402_NETWORK || 'base-sepolia',
+        maxAmountRequired: String(Math.floor(parseFloat(process.env.X402_PRICE_USD || '0.005') * 1e6)),
+        resource: req.path,
+        description: 'ChainCred agent score lookup',
+        mimeType: 'application/json',
+        payTo: process.env.X402_RECEIVER || '',
+        maxTimeoutSeconds: 300,
+        asset: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
+      }],
+    })
+  }
+  const agent = getAgentScore(req.params.address)
+  if (!agent) return res.status(404).json({ error: 'Agent not found' })
+  res.json(agent)
+})
+
+// Public credential list
+router.get('/credentials/:address', (req: Request, res: Response) => {
+  res.json(getCredentials(req.params.address))
+})
+
+// Submit task outcome (relayer)
+router.post('/outcomes', (req: Request, res: Response) => {
+  const { agent, taskId, success, paymentTxHash } = req.body
+  if (!agent || !taskId) return res.status(400).json({ error: 'agent and taskId required' })
+  // In production: verify relayer signature here
+  broadcast({ type: 'outcome_submitted', data: { agent, taskId, success } })
+  res.json({ ok: true, outcomeId: uuidv4() })
+})
+
+// Submit score update (relayer)
+router.post('/scores', (req: Request, res: Response) => {
+  const { agent, score, paymentComp, taskComp, peerComp, totalPayments, tasksCompleted, endorsements } = req.body
+  if (!agent || score === undefined) return res.status(400).json({ error: 'agent and score required' })
+  upsertScore(agent, score, paymentComp||0, taskComp||0, peerComp||0, totalPayments||0, tasksCompleted||0, endorsements||0)
+  broadcast({ type: 'score_updated', data: { agent, score } })
+  res.json({ ok: true })
+})
+
+export default router

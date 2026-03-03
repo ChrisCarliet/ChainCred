@@ -1,0 +1,221 @@
+import { useState, useEffect } from 'react'
+
+type Page = 'home' | 'lookup' | 'leaderboard'
+
+const TIER_COLOR: Record<string, string> = {
+  Diamond: '#67e8f9', Platinum: '#c4b5fd', Gold: '#fbbf24', Silver: '#94a3b8', Bronze: '#b45309'
+}
+const TIER_ICON: Record<string, string> = {
+  Diamond: '💎', Platinum: '🏆', Gold: '🥇', Silver: '🥈', Bronze: '🥉'
+}
+
+function ScoreRing({ score, tier }: { score: number; tier: string }) {
+  const pct = score / 10
+  const color = TIER_COLOR[tier] || '#8b5cf6'
+  return (
+    <div style={{ position: 'relative', width: 140, height: 140, margin: '0 auto' }}>
+      <svg width="140" height="140" viewBox="0 0 140 140">
+        <circle cx="70" cy="70" r="58" fill="none" stroke="#1e1e2e" strokeWidth="10" />
+        <circle cx="70" cy="70" r="58" fill="none" stroke={color} strokeWidth="10"
+          strokeDasharray={`${2 * Math.PI * 58 * pct / 100} ${2 * Math.PI * 58 * (1 - pct / 100)}`}
+          strokeLinecap="round" transform="rotate(-90 70 70)" style={{ transition: 'stroke-dasharray 0.8s ease' }} />
+      </svg>
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ fontSize: '2rem', fontWeight: 800, color }}>{score}</div>
+        <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{TIER_ICON[tier]} {tier}</div>
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  const [page, setPage] = useState<Page>('home')
+  const [stats, setStats] = useState<any>(null)
+
+  useEffect(() => {
+    fetch('/api/stats').then(r => r.json()).then(setStats).catch(() => {})
+  }, [])
+
+  return (
+    <div style={{ minHeight: '100vh', background: '#07070f' }}>
+      <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem 2rem', borderBottom: '1px solid #1e1e2e' }}>
+        <span style={{ fontWeight: 800, fontSize: '1.1rem', color: '#8b5cf6' }}>🏅 ChainCred</span>
+        <div style={{ display: 'flex', gap: '1.5rem' }}>
+          {(['home','lookup','leaderboard'] as Page[]).map(p => (
+            <button key={p} onClick={() => setPage(p)}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: page === p ? '#8b5cf6' : '#64748b', fontFamily: 'inherit', textTransform: 'capitalize' }}>
+              {p}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {page === 'home'        && <Home stats={stats} goTo={setPage} />}
+      {page === 'lookup'      && <Lookup />}
+      {page === 'leaderboard' && <Leaderboard />}
+    </div>
+  )
+}
+
+function Home({ stats, goTo }: { stats: any; goTo: (p: Page) => void }) {
+  return (
+    <div style={{ maxWidth: 880, margin: '0 auto', padding: '4rem 1.5rem' }}>
+      <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
+        <h1 style={{ fontSize: '2.75rem', fontWeight: 800, lineHeight: 1.2, marginBottom: '1rem' }}>
+          Can you trust<br /><span style={{ color: '#8b5cf6' }}>this agent?</span>
+        </h1>
+        <p style={{ color: '#94a3b8', maxWidth: 500, margin: '0 auto 2rem', lineHeight: 1.6 }}>
+          ChainCred aggregates x402 payment history, task completion rates, and peer endorsements into a verifiable on-chain credit score for any agent wallet.
+        </p>
+        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+          <button onClick={() => goTo('lookup')}
+            style={{ background: '#8b5cf6', border: 'none', color: '#fff', padding: '0.7rem 1.75rem', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: 700, fontFamily: 'inherit' }}>
+            Look Up Agent
+          </button>
+          <button onClick={() => goTo('leaderboard')}
+            style={{ background: 'transparent', border: '1px solid #1e1e2e', color: '#94a3b8', padding: '0.7rem 1.75rem', borderRadius: '0.5rem', cursor: 'pointer', fontFamily: 'inherit' }}>
+            Leaderboard
+          </button>
+        </div>
+      </div>
+
+      {stats && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '1rem', marginBottom: '3rem' }}>
+          {[
+            ['Agents Scored',   stats.totalAgents],
+            ['Credentials',     stats.totalCredentials],
+            ['Task Outcomes',   stats.totalOutcomes],
+            ['Top Score',       stats.topScore],
+          ].map(([label, val]) => (
+            <div key={label as string} style={{ background: '#111118', border: '1px solid #1e1e2e', borderRadius: '0.75rem', padding: '1.25rem', textAlign: 'center' }}>
+              <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#8b5cf6' }}>{val}</div>
+              <div style={{ color: '#64748b', fontSize: '0.7rem', marginTop: '0.25rem' }}>{label}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: '1rem' }}>
+        {[
+          ['📊 Multi-Source Score', 'Payment history (40%) + task completion (35%) + peer endorsements (25%)'],
+          ['🏅 W3C Verifiable Credentials', 'Milestone-based VCs issued on-chain, portable across any ERC-8004 compatible system'],
+          ['⚡ x402 Gated API', 'Pay-per-lookup in USDC on Base. No subscription. No API key. One header.'],
+          ['🔗 ERC-8004 Native', 'Built for the agent identity standard. Reads reputation from any registered agent.'],
+        ].map(([title, desc]) => (
+          <div key={title as string} style={{ background: '#111118', border: '1px solid #1e1e2e', borderRadius: '0.75rem', padding: '1.25rem' }}>
+            <div style={{ fontWeight: 700, marginBottom: '0.5rem' }}>{title}</div>
+            <div style={{ color: '#64748b', fontSize: '0.85rem', lineHeight: 1.5 }}>{desc}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Lookup() {
+  const [addr, setAddr] = useState('')
+  const [result, setResult] = useState<any>(null)
+  const [loading, setLoading] = useState(false)
+  const [creds, setCreds] = useState<any[]>([])
+
+  const lookup = async () => {
+    if (!addr.trim()) return
+    setLoading(true)
+    setResult(null)
+    setCreds([])
+    try {
+      // Score requires x402 — for demo we hit the leaderboard to find the agent
+      const lb = await fetch('/api/leaderboard').then(r => r.json())
+      const found = lb.find((a: any) => a.address.toLowerCase() === addr.toLowerCase())
+      setResult(found || null)
+      if (found) {
+        const c = await fetch(`/api/credentials/${addr}`).then(r => r.json())
+        setCreds(c)
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div style={{ maxWidth: 640, margin: '3rem auto', padding: '0 1.5rem' }}>
+      <h2 style={{ fontWeight: 700, fontSize: '1.4rem', marginBottom: '1.5rem' }}>Agent Lookup</h2>
+      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '2rem' }}>
+        <input value={addr} onChange={e => setAddr(e.target.value)}
+          placeholder="0x agent address..."
+          style={{ flex: 1, background: '#111118', border: '1px solid #1e1e2e', color: '#e2e8f0', padding: '0.65rem 1rem', borderRadius: '0.5rem', fontFamily: 'inherit', fontSize: '0.85rem' }} />
+        <button onClick={lookup} disabled={loading}
+          style={{ background: '#8b5cf6', border: 'none', color: '#fff', padding: '0.65rem 1.25rem', borderRadius: '0.5rem', cursor: 'pointer', fontFamily: 'inherit' }}>
+          {loading ? '...' : 'Search'}
+        </button>
+      </div>
+
+      {result && (
+        <div style={{ background: '#111118', border: '1px solid #1e1e2e', borderRadius: '0.75rem', padding: '2rem', marginBottom: '1.25rem' }}>
+          <ScoreRing score={result.score} tier={result.tier} />
+          <div style={{ marginTop: '1.5rem', display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '1rem', textAlign: 'center' }}>
+            {[['Payments', result.payment_comp], ['Tasks', result.task_comp], ['Peers', result.peer_comp]].map(([l,v]) => (
+              <div key={l as string}>
+                <div style={{ fontSize: '1.25rem', fontWeight: 700 }}>{v}</div>
+                <div style={{ color: '#64748b', fontSize: '0.7rem' }}>{l}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{ marginTop: '1rem', color: '#64748b', fontSize: '0.75rem', textAlign: 'center' }}>
+            {result.total_payments} payments · {result.tasks_completed} tasks · {result.endorsements} endorsements
+          </div>
+        </div>
+      )}
+
+      {!result && !loading && addr && (
+        <div style={{ color: '#64748b', fontSize: '0.875rem', textAlign: 'center', padding: '2rem' }}>
+          Agent not found. Try one of the demo addresses from the leaderboard.
+        </div>
+      )}
+
+      {creds.length > 0 && (
+        <div style={{ background: '#111118', border: '1px solid #1e1e2e', borderRadius: '0.75rem', padding: '1.5rem' }}>
+          <div style={{ color: '#8b5cf6', fontWeight: 700, fontSize: '0.85rem', marginBottom: '1rem' }}>CREDENTIALS</div>
+          {creds.map((c: any) => (
+            <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 0', borderBottom: '1px solid #1e1e2e', fontSize: '0.8rem' }}>
+              <span style={{ color: '#8b5cf6' }}>🏅 {c.cred_type}</span>
+              <span style={{ color: '#64748b' }}>{new Date(c.issued_at * 1000).toLocaleDateString()}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Leaderboard() {
+  const [agents, setAgents] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/leaderboard').then(r => r.json()).then(setAgents).finally(() => setLoading(false))
+  }, [])
+
+  return (
+    <div style={{ maxWidth: 760, margin: '3rem auto', padding: '0 1.5rem' }}>
+      <h2 style={{ fontWeight: 700, fontSize: '1.4rem', marginBottom: '1.5rem' }}>Leaderboard</h2>
+      {loading && <p style={{ color: '#64748b' }}>Loading...</p>}
+      <div style={{ background: '#111118', border: '1px solid #1e1e2e', borderRadius: '0.75rem', overflow: 'hidden' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '40px 1fr 100px 80px', gap: '1rem', padding: '0.75rem 1.25rem', borderBottom: '1px solid #1e1e2e', fontSize: '0.7rem', color: '#64748b' }}>
+          <span>#</span><span>AGENT</span><span style={{ textAlign: 'right' }}>SCORE</span><span style={{ textAlign: 'right' }}>TIER</span>
+        </div>
+        {agents.map((a: any, i: number) => (
+          <div key={a.address} style={{ display: 'grid', gridTemplateColumns: '40px 1fr 100px 80px', gap: '1rem', padding: '0.85rem 1.25rem', borderBottom: '1px solid #111118', fontSize: '0.8rem', alignItems: 'center' }}>
+            <span style={{ color: '#64748b' }}>{i + 1}</span>
+            <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>{a.address.slice(0, 10)}...{a.address.slice(-6)}</span>
+            <span style={{ textAlign: 'right', fontWeight: 700, color: TIER_COLOR[a.tier] || '#8b5cf6' }}>{a.score}</span>
+            <span style={{ textAlign: 'right', color: TIER_COLOR[a.tier] || '#8b5cf6', fontSize: '0.75rem' }}>{TIER_ICON[a.tier]} {a.tier}</span>
+          </div>
+        ))}
+        {agents.length === 0 && !loading && (
+          <p style={{ color: '#64748b', padding: '2rem', textAlign: 'center', fontSize: '0.875rem' }}>No agents scored yet.</p>
+        )}
+      </div>
+    </div>
+  )
+}

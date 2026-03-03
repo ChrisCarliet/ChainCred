@@ -1,0 +1,36 @@
+import { useState, useCallback } from 'react'
+
+export interface AgentScore {
+  address:        string
+  score:          number
+  tier:           string
+  payment_comp:   number
+  task_comp:      number
+  peer_comp:      number
+  total_payments: number
+  tasks_completed:number
+  endorsements:   number
+  updated_at:     number
+}
+
+export function useAgent() {
+  const [score, setScore]   = useState<AgentScore | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError]   = useState<string | null>(null)
+
+  const lookup = useCallback(async (address: string) => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/score/${address}`, { headers: { 'X-402-Receipt': 'demo' } })
+      if (!res.ok) throw new Error('Agent not found or payment required')
+      setScore(await res.json())
+    } catch (e: any) {
+      setError(e.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  return { score, loading, error, lookup }
+}

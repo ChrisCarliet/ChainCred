@@ -1,0 +1,17 @@
+{
+  "name": "chaincred-sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for querying ChainCred agent reputation scores",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "keywords": ["chaincred", "erc-8004", "x402", "agent-reputation", "base"],
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.4.5",
+    "@types/node": "^20.12.7"
+  }
+}
